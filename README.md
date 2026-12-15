@@ -15,6 +15,17 @@ These projects were all created in R Studio. Projects reference public dataset U
   - **Focus Areas**: Natural Language Processing (NLP), Machine Learning, Text Classification, Feature Engineering, Sentiment Analysis, Emotion Detection, Predictive Modeling, Model Evaluation.
 
 
+## exponential-smoothing-forecasting
+
+    - Project type: Time Series Analysis / Forecasting
+    - Language: R
+    - Framework: fpp3, fable, feasts
+    - Data sources: "Forecasting: Principles and Practice" textbook
+    - Status: Completed
+  - **Tools**: R, R Markdown, fpp3, tsibble, feasts, fable, tidyverse, dplyr, ggplot2
+  - **Focus Areas**: Exponential Smoothing (ETS), Time-Series Forecasting, Model Selection & Comparison, Trend Analysis, Damped Trends, Multiplicative Seasonality, Box-Cox Transformations, STL Decomposition, Forecast Accuracy (RMSE), Prediction Intervals, Residual Diagnostics.
+
+
 ## bank-marketing-eda
 
     - Project type: Exploratory Data Analysis
@@ -27,11 +38,21 @@ These projects were all created in R Studio. Projects reference public dataset U
 
 ## time-series-analysis
 
-    - Project type	Statistical Analysis / Forecasting
+    - Project type: Statistical Analysis / Forecasting
     - Language: R
-    - Framework	fpp3
+    - Framework:	fpp3
     - Data sources: Australian production, U.S. employment, stock prices, energy consumption, tourism, and pharmaceutical data
     - Status: Completed
   - **Tools**: R, R Markdown, fpp3, tsibble, feasts, fable, ggplot2, readxl
   - **Focus Areas**: Time-Series Analysis, Trend Analysis, Seasonality, Cyclicity, Autocorrelation (ACF), Lag Analysis, Statistical Visualization, Data Manipulation, Exploratory Data Analysis.
 
+
+## time-series-decomposition
+
+    - Project type: Statistical Analysis / Time Series
+    - Language: R
+    - Framework:	fpp3
+    - Data sources: Global economy, Australian production, retail, electricity, transportation, and employment
+    - Status: Completed
+  - **Tools**: R, R Markdown, fpp3, feasts, seasonal, tsibble, ggplot2, tidyverse
+  - **Focus Areas**: Time-Series Decomposition, Box-Cox Transformations, Seasonal Adjustment, X-11 Decomposition, Trend Analysis, Outlier Detection, Variance Stabilization, Statistical Analysis.
