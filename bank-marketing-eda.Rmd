@@ -1,0 +1,172 @@
+---
+title: "Assignment01"
+author: "Kaylie Evans"
+date: "2025-03-02"
+output: html_document
+editor_options: 
+  markdown: 
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+
+This RMD supports Assignment 01 for CUNY SPS DATA 622, where we explore a dataset from a Portuguese bank's marketing campaign.
+The bank used phone calls to predict whether clients would subscribe to a term deposit. The classification goal is to predict if the client will subscribe (yes/no) a term deposit (variable y) by applying machine learning techniques to analyze the data and uncover the most effective strategies for boosting customer subscriptions in future campaigns, but this code stops at the EDA.
+
+### Load Libraries
+
+```{r libraries}
+library(tidyverse)
+library(ggplot2)
+library(dplyr)
+library(corrplot)
+library(GGally)
+```
+
+### Get Data
+
+```{r get-data}
+# Read csv from github
+bank_df <- read.csv("https://raw.githubusercontent.com/evanskaylie/DATA622/refs/heads/main/bank-full.csv", sep = ";")
+
+# Check the data
+head(bank_df)
+```
+
+## Exploratory Data Analysis
+
+**Are the features (columns) of your data correlated?**
+
+```{r EDA-feature-correlation}
+# Convert categorical variables to numeric for correlation
+bank_df_num <- bank_df |>
+  select(where(is.numeric))
+
+# Calculate correlation matrix
+corr_matrix <- cor(bank_df_num)
+
+# Plot the correlation matrix using corrplot
+corrplot(corr_matrix, method = "circle", type = "upper", tl.col = "salmon", tl.srt = 45)
+```
+
+It looks like the highest correlated features, in order, are previous\~pdays [moderate positive], campaign\~day [weak positive], pdays\~day [weak negative], campaign\~duration [weak negative], age\~balance [weak positive], and previous\~day [very weak negative].
+
+**What is the overall distribution of each variable?**
+
+```{r EDA-feature-distribution}
+# Get numeric variables only
+numeric_vars <- bank_df |>
+  select_if(is.numeric)
+summary(numeric_vars)
+
+# Plot distributions to visualize
+numeric_vars |> 
+  gather() |>
+  ggplot(aes(value)) + 
+  geom_histogram(bins = 20, fill = "lightblue", color = "salmon", size = 0.2) + 
+  facet_wrap(~key, scales = "free_x") +
+  theme_minimal()
+```
+
+**Are there any outliers present?**
+
+```{r EDA-outliers}
+# Define a function to identify outliers using IQR
+find_outliers <- function(x) {
+  Q1 <- quantile(x, 0.25, na.rm = TRUE)
+  Q3 <- quantile(x, 0.75, na.rm = TRUE)
+  IQR <- Q3 - Q1
+  
+  lower_bound <- Q1 - 1.5 * IQR
+  upper_bound <- Q3 + 1.5 * IQR
+  
+  # Identify outliers
+  outliers <- which(x < lower_bound | x > upper_bound)
+  
+  return(outliers)
+}
+
+# Apply the function to each numeric variable and identify outliers
+outliers_list <- numeric_vars |> 
+  map(~find_outliers(.))
+
+# Display outliers for each variable
+# outliers_list # Result hidden for readability
+```
+
+Wowee that is a big (hidden) list.
+Let's just get a count of how many outliers exist in each numerical variable.
+
+```{r EDA-outliers-count}
+# Count outliers
+summary(outliers_list)
+```
+
+**What are the relationships between different variables?**
+
+```{r EDA-feature-relationships, message=FALSE}
+# Relationships between different variables
+ggpairs(numeric_vars)
+```
+
+**How about just the ones with notable correlation?**
+
+previous\~pdays [moderate positive], campaign\~day [weak positive], pdays\~day [weak negative], campaign\~duration [weak negative], age\~balance [weak positive], and previous\~day [very weak negative]
+
+```{r EDA-feature-relationships-simple, message=FALSE}
+# Relationships between different variables
+ggpairs(bank_df |>
+          select(previous, pdays, campaign, day, duration)
+        ) 
+```
+
+
+**How are categorical variables distributed?**
+
+```{r EDA-categorical-feat-distrib}
+# Select categorical variables only
+categorical_vars <- bank_df |>
+  select_if(is.character)
+
+# Compute counts for each category
+categorical_counts <- categorical_vars |>
+  gather() |>
+  count(key, value)
+
+# Plot with labels
+ggplot(categorical_counts, aes(x = value, y = n)) + 
+  geom_bar(stat = "identity", fill = "lightblue", color = "salmon", size = 0.2) + 
+  geom_text(aes(label = n), hjust = -0.2, size = 2.5) +  # Smaller label size
+  facet_wrap(~key, scales = "free_y") +
+  coord_flip() + 
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(y = "Count", x = "Category", title = "Distribution of Categorical Variables")
+
+```
+
+**Do any patterns or trends emerge in the data?**
+6 of 7 numerical features are left skewed
+```{r EDA-patterns-trends}
+# See What is the overall distribution of each variable? above
+```
+
+**What is the central tendency and spread of each variable?**
+```{r EDA-feature-central-spread}
+# Central tendency and spread of numeric variables
+summary(numeric_vars)
+```
+
+**Are there any missing values and how significant are they?**
+
+```{r EDA-missing-values}
+# Check for missing values and their significance
+missing_values <- colSums(is.na(bank_df))
+cat("Missing values:\n", missing_values, "\n")
+```
+
+Yippee!
