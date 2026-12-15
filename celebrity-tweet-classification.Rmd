@@ -1,0 +1,208 @@
+---
+title: "FinalProject"
+author: "Kaylie Evans"
+date: "2025-05-11"
+output: html_document
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction
+
+The following RMD contains logic to support the final assignment for CUNY SPS DATA 622 Spring 2025. The dataset used below comes from a hackathon project called TweetLike, and was later cleaned and restructured to support machine learning projects. This cleaned version is used in the project. The data is sourced from Kaggle <https://www.kaggle.com/datasets/abaghyangor/celebrity-tweets/data> and contains real and AI-generated tweets from celebrities on X/Twitter which are to be used in a predictor algorithm for social media management. 
+
+
+# Load Libraries
+
+```{r load-libraries, message=FALSE}
+library(tidyverse)
+library(dplyr)
+library(caret)
+library(text)
+library(tibble)
+library(reticulate)
+library(randomForest)
+```
+
+## Import and Clean Data
+
+```{r import-data, message=FALSE}
+# Import the data
+tweet_raw <- read_csv("https://raw.githubusercontent.com/evanskaylie/DATA622/refs/heads/main/tweets_dataset.csv")
+
+# Preview the data
+head(tweet_raw)
+summary(tweet_raw)
+```
+
+
+```{r clean-data}
+# Data types are correct and the Tyler, The Creator comma did not break the csv delimitation like expected
+tweet_df <- tweet_raw
+
+# Check for any missing values
+sum(is.na(tweet_df))
+```
+
+# Feature Analysis + Splitting
+
+**Python emulator to do the neural network analyses**
+
+A neural network will be used to get new columns from the tweets.
+
+Specifically, sentiment score (positive/negative) and emotion probabilities (anger, joy, etc.)
+
+## Use Neural Network to get Sentiment Predictors
+
+```{r py-sentiment-predictors}
+# Create a Python environment and install transformers
+reticulate::py_install(c("transformers", "torch"), pip = TRUE)
+
+# Load Python libraries
+transformers <- import("transformers")
+torch <- import("torch")
+
+# Load sentiment pipeline classifier
+classifier <- transformers$pipeline(
+  "sentiment-analysis",
+  model = "distilbert/distilbert-base-uncased-finetuned-sst-2-english",
+  revision = "714eb0f"
+)
+
+# Run classifier on the tweet column
+tweet_df$sentiment_raw <- sapply(tweet_df$tweet, function(x) {
+  result <- classifier(x)[[1]]
+  paste(result$label, result$score, sep = ":")
+})
+
+# Split out label and score into separate columns
+tweet_df$sentiment_val <- sapply(strsplit(tweet_df$sentiment_raw, ":"), `[`, 1)
+tweet_df$sentiment_score <- as.numeric(sapply(strsplit(tweet_df$sentiment_raw, ":"), `[`, 2))
+
+# Binary encoding for the sentiment val column
+tweet_df$sentiment_val_binary <- ifelse(tweet_df$sentiment_val == "POSITIVE", 1, 0)
+```
+
+## Use Neural Network to get Emotional Predictors
+
+```{r emotion-predictors, message=FALSE}
+# Load emotion classifier pipeline
+emotion_classifier <- transformers$pipeline(
+  "text-classification",
+  model = "j-hartmann/emotion-english-distilroberta-base",
+  return_all_scores = TRUE
+)
+
+# Run the classifier on tweets
+emotion_scores <- lapply(tweet_df$tweet, function(x) {
+  result <- emotion_classifier(x)[[1]]
+  # Convert to named vector of probabilities
+  scores <- setNames(sapply(result, function(r) r$score), sapply(result, function(r) r$label))
+  return(scores)
+})
+
+# Combine results into a data frame
+emotion_df <- do.call(rbind, lapply(emotion_scores, function(x) {
+  # Ensure all possible emotions are included
+  emotions <- c("anger", "disgust", "fear", "joy", "neutral", "sadness", "surprise")
+  x[setdiff(emotions, names(x))] <- 0 
+  return(x[emotions])  
+}))
+
+# Add the emotion probabilities to tweet_df
+tweet_df <- cbind(tweet_df, emotion_df)
+
+# Preview Data
+summary(tweet_df)
+head(tweet_df, 1)
+```
+
+### Split Out Training and Testing Data 80-20
+```{r train-test-split}
+# Set seed for reproducibility
+set.seed(64)
+
+# Create partition of 80-20
+tweet_index <- createDataPartition(tweet_df$is_real, p = .8, list = FALSE)
+
+# Split X into training and testing (exclude 'is_real' column)
+X_train <- tweet_df[tweet_index, !(names(tweet_df) %in% "is_real")]
+X_test  <- tweet_df[-tweet_index, !(names(tweet_df) %in% "is_real")]
+
+# Split y into training and testing (only the 'is_real' column)
+y_train <- tweet_df[tweet_index, "is_real", drop = TRUE]
+y_test  <- tweet_df[-tweet_index, "is_real", drop = TRUE]
+```
+
+
+# Random Forest Predictions
+```{r random-forest, message=FALSE}
+# Prepare the training and testing data
+exclude_cols <- c("name", "tweet", "sentiment_raw", "sentiment_val")
+X_train_rf <- X_train[, !(names(X_train) %in% exclude_cols)]
+X_test_rf  <- X_test[, !(names(X_test) %in% exclude_cols)]
+
+# Set seed for reproducibility 
+set.seed(64)
+
+# Train a random forest classifier
+rf_model <- randomForest(
+  x = X_train_rf,
+  y = as.factor(y_train),
+  ntree = 500,
+  importance = TRUE
+)
+
+# Predict on the test set
+rf_preds <- predict(rf_model, newdata = X_test_rf)
+
+# Evaluate performance
+conf_mat <- confusionMatrix(rf_preds, as.factor(y_test))
+print(conf_mat)
+
+# Visualize variable importance
+varImpPlot(rf_model, main = "Random Forest Feature Importance")
+```
+
+# Bonus Predictions
+
+This is data I manually collected from each of the named celebrity's Twitters.
+
+The first set of data comes from 2020, before ChatGPT popularized generative AI for common tasks. The second set of data comes from each celebrity's most recent tweet. 
+
+### Predict on the model with new data 
+
+```{r new-data-prep, message=FALSE}
+# Import the data
+new_tweet_raw <- read_csv("https://raw.githubusercontent.com/evanskaylie/DATA622/refs/heads/main/new_tweet_df.csv")
+
+# Preview the data
+head(new_tweet_raw)
+```
+
+
+```{r new-data-clean}
+# Data types are correct and no commas messed up the rows
+new_tweet_df <- new_tweet_raw
+```
+
+### Bonus prediction: 
+
+```{r new-random-forest}
+# Remove unused columns to match model input
+exclude_cols <- c("name", "tweet", "sentiment_raw", "sentiment_val", "is_real")
+feature_cols <- setdiff(names(new_tweet_df), exclude_cols)
+X_new_rf <- new_tweet_df[, feature_cols]
+
+# Predict using trained model
+rf_preds <- predict(rf_model, newdata = X_new_rf)
+
+# Store predictions in the new data frame
+new_tweet_df$predicted_is_real <- rf_preds
+
+# View results
+new_tweet_df[, c("name", "predicted_is_real")]
+```
+
+
