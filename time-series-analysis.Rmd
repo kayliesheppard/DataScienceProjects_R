@@ -1,0 +1,410 @@
+---
+title: "Homework01KEvans"
+output: html_document
+date: "2025-02-08"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction
+
+This assignment answers questions from the Forecasting: Principles and Practice textbook, 3rd edition. The questions come from chapter 2 section 10 - Exercises. Prompts for each question are included before their respective code/answers.
+
+### Load Libraries
+
+```{r load-libraries}
+library(fpp3)
+library(readxl)
+library(tsibble)
+library(dplyr)
+library(ggplot2)
+```
+
+## Question 01
+
+### Prompt:
+
+Explore the following four time series: Bricks from aus_production, Lynx from pelt, Close from gafa_stock, Demand from vic_elec.
+
+Use ? (or help()) to find out about the data in each series. What is the time interval of each series? Use autoplot() to produce a time plot of each series. For the last plot, modify the axis labels and title.
+
+### Bricks data
+
+The below code first takes the Bricks columns from the aus_production data set and reads the head to see the data formatting. Next, the data documentation is explored with the help() method. Bricks data is defined as 'Clay brick production in millions of bricks.' The interval of the data is quarterly. A basic autoplot is used by passing the appropriate arguments through.
+
+```{r q1-bricks}
+bricks_raw <- aus_production |> select(Bricks)
+head(bricks_raw)
+
+help(aus_production)
+# Bricks:	Clay brick production in millions of bricks.
+
+interval(aus_production)
+# Quarter
+
+autoplot(aus_production, Bricks)
+```
+
+### Lynx data
+
+The below code first takes the Lynx columns from the pelt data set and reads the head to see the data formatting. Next, the data documentation is explored with the help() method. Lynx data is defined as 'The number of Canadian Lynx pelts traded.' The interval of the data is yearly. A basic autoplot is used by passing the appropriate arguments through.
+
+```{r q1-lynx}
+lynx_raw <- pelt |> select(Lynx)
+head(lynx_raw)
+
+help(pelt)
+# Lynx:	The number of Canadian Lynx pelts traded.
+
+interval(pelt)
+# Year
+
+autoplot(pelt, Lynx)
+```
+
+### Close data
+
+The below code first takes the Close columns from the gafa_stock data set and reads the head to see the data formatting. Next, the data documentation is explored with the help() method. Close data is defined as 'The closing price for the stock.' Using the interval() method returns '!' meaning there may be irregular intervals. To find out what intervals exist in the data, I find the difference between a row's date to the previous row's date using lag(Date) and mutate. The distinct intervals are 1 day, 3 days, 4 days, 2 days, and -1824 days (The identified interval differences include -1824 days which might indicate indicate a misalignment of the dataset). A basic autoplot is used by passing the appropriate arguments through.
+
+```{r q1-close}
+close_raw <- gafa_stock |> select(Close)
+head(close_raw)
+
+help(gafa_stock)
+# Close:	The closing price for the stock.
+
+interval(gafa_stock)
+# Returns '!' which suggest irregular intervals. Check what unique intervals there are:
+
+gafa_stock |>
+  mutate(diff = Date - lag(Date)) |>
+  distinct(diff) |>
+  drop_na()
+
+autoplot(gafa_stock, Close)
+```
+
+### Demand data
+
+The below code first takes the Demand columns from the vic_elec data set and reads the head to see the data formatting. Next, the data documentation is explored with the help() method. Demand data is defined as 'Total electricity demand in MWh.' The interval of the data is 30 minutes. Autoplot is used by passing the appropriate arguments through, including a descriptive title, X-axis label, and Y-axis label. The data is quite concentrated, as the intervals of observations are 30 minutes and the data spans several years.
+
+```{r q1-demand}
+demand_raw <- vic_elec |> select(Demand)
+head(demand_raw)
+
+help(vic_elec)
+# Demand:	Total electricity demand in MWh.
+
+interval(vic_elec)
+# 30 minutes
+
+autoplot(vic_elec, Demand) + 
+  ggtitle("Electricity Demand") +
+  ylab("Demand (MWh)") +
+  xlab("Year")
+```
+
+## Question 02
+
+### Prompt:
+
+Use filter() to find what days corresponded to the peak closing price for each of the four stocks in gafa_stock.
+
+Peak closing price for each stock is found by the below calculations. First, the gafa_stock data passes through the grouped Symbols column. The data is filtered to find the rows with max values of close. Only Symbol, Data, and Close columns are kept, and they are ordered. See each of the four stock's closing dates with those date's prices below.
+
+```{r q2-filter}
+# Find the peak closing price for each stock
+peak_days <- gafa_stock |>
+  group_by(Symbol) |>
+  filter(Close == max(Close, na.rm = TRUE)) |>
+  select(Symbol, Date, Close) |>
+  arrange(Symbol, Date)
+
+print(peak_days)
+```
+
+## Question 03
+
+### Prompt:
+
+Download the file tute1.csv from the book website, open it in Excel (or some other spreadsheet application), and review its contents. You should find four columns of information. Columns B through D each contain a quarterly series, labelled Sales, AdBudget and GDP. Sales contains the quarterly sales for a small company over the period 1981-2005. AdBudget is the advertising budget and GDP is the gross domestic product. All series have been adjusted for inflation.
+
+After opening the data in Excel and looking at the columns and values, the data is uploaded to this Markdown. The below logic is given by the textbook: taking in the tute1.csv file that is stored in this project's repository documentation. Data is previewed using head() function.
+
+```{r q3-read}
+# Use read_csv for tute1.csv and preview data
+tute1 <- readr::read_csv("tute1.csv")
+head(tute1) 
+```
+
+Next, the book logic has the data converted to time series.
+
+```{r q3-timeseriesconversion}
+mytimeseries <- tute1 |>
+  mutate(Quarter = yearquarter(Quarter)) |>
+  as_tsibble(index = Quarter)
+```
+
+Then it constructs time series plots of each of the three series
+
+```{r q3-plot}
+mytimeseries |>
+  pivot_longer(-Quarter) |>
+  ggplot(aes(x = Quarter, y = value, colour = name)) +
+  geom_line() +
+  facet_grid(name ~ ., scales = "free_y")
+```
+
+Without including the facet_grid line, all of the series are on the same graph. Each are a measure with different ranges for values. Because they are on the same y-axis, the changes of GDP across time are less varied.
+
+```{r q3-plotwithoutfacet}
+mytimeseries |>
+  pivot_longer(-Quarter) |>
+  ggplot(aes(x = Quarter, y = value, colour = name)) +
+  geom_line() 
+```
+
+## Question 04
+
+### Prompt:
+
+The USgas package contains data on the demand for natural gas in the US.
+
+a.  Install the USgas package.
+b.  Create a tsibble from us_total with year as the index and state as the key.
+c.  Plot the annual natural gas consumption by state for the New England area (comprising the states of Maine, Vermont, New Hampshire, Massachusetts, Connecticut and Rhode Island).
+
+This logic loads the USgas package with the logic for installing that package commented out. The tibble us_gas_tibble is created by passing the us_total data through as_tibble() and assigning year as the index and state as the key. New England area states are saved as a new value new_england_states. Then autoplot is used for plotting only those New England states, including a title, axis labels, and a facet wrap.
+
+```{r q4-USgas}
+# install.packages("USgas") 
+library(USgas)
+
+us_gas_tsibble <- us_total |>
+  as_tsibble(index = year, key = state)  
+
+new_england_states <- c("Maine", "Vermont", "New Hampshire", "Massachusetts", "Connecticut", "Rhode Island")
+
+us_gas_tsibble |>
+  filter(state %in% new_england_states) |>
+  autoplot(y) +
+  ggtitle("Annual Natural Gas Consumption in New England") +
+  ylab("Consumption") +
+  xlab("Year") +
+  facet_wrap(~ state, scales = "free_y")
+
+```
+
+## Question 05
+
+### Prompt:
+
+a.  Download tourism.xlsx from the book website and read it into R using readxl::read_excel().
+b.  Create a tsibble which is identical to the tourism tsibble from the tsibble package.
+c.  Find what combination of Region and Purpose had the maximum number of overnight trips on average.
+d.  Create a new tsibble which combines the Purposes and Regions, and just has total trips by State.
+
+Data is read in using read_excel. The data structure, column names, and data types are checked from the tourism tsibble. The tsibble is created mirroring the tsibble data structure. I check if the new tsibble mirrors the tourism tsibble from the package using all_equal(). For c, the combination of Region and Purpose that had the maximum number of overnight trips on average is found by group by(), summarise(), arrange(), and slice_head() and is Melbourne. For d, a new tsibble is created which combines the Purposes and Regions, and just has total trips by State. This is done by indexing by quarter, using summarise() on the trips, and saving as_tibble().
+
+```{r q5-tourism}
+tourism_data <- readxl::read_excel("tourism.xlsx")
+
+head(tourism)
+
+tourism_tsibble <- tourism_data |>
+  mutate(Quarter = yearquarter(Quarter)) |>  # Ensure Quarter is in year-quarter format
+  as_tsibble(index = Quarter, key = c(Region, State, Purpose))  # Convert to tsibble
+
+all.equal(tourism_tsibble, tourism)
+
+max_trips <- tourism_tsibble |>
+  group_by(Region, Purpose) |>
+  summarise(avg_trips = mean(Trips, na.rm = TRUE), .groups = "drop") |>
+  arrange(desc(avg_trips)) |>
+  slice_head(n = 1)
+
+print(max_trips)
+
+state_trips_tsibble <- tourism_tsibble |>
+  index_by(Quarter) |> 
+  summarise(Total_Trips = sum(Trips, na.rm = TRUE)) |>  
+  as_tsibble(index = Quarter) 
+
+print(state_trips_tsibble)
+```
+
+## Question 08
+
+### Prompt:
+
+Use the following graphics functions: autoplot(), gg_season(), gg_subseries(), gg_lag(), ACF() and explore features from the following time series: “Total Private” Employed from us_employment, Bricks from aus_production, Hare from pelt, “H02” Cost from PBS, and Barrels from us_gasoline.
+
+Can you spot any seasonality, cyclicity and trend? What do you learn about the series? What can you say about the seasonal patterns? Can you identify any unusual years?
+
+The data is all loaded. Each analysis is broken up by the data set.
+
+```{r q8-loaddata}
+data("us_employment")
+data("aus_production")
+data("pelt")
+data("PBS")
+data("us_gasoline")
+```
+
+### Total Private Employed
+
+The below graphs help answer the prompt questions.
+
+Can you spot any seasonality, cyclicity and trend? -\> The Seasonality of Employment graph shows some small bumps seasonally, meaning there are slight increases in early summer and keeps steady or decreases in other months. Any cyclicity comes from major economic events. The upward angle of the graph shows a positive overall trend. What do you learn about the series?
+
+What can you say about the seasonal patterns? -\> Small seasonality with increases in early summer and decreases in other months.
+
+Can you identify any unusual years? -\> There is an unusual dip in employment around 2009-2019. This is of course from the Great Recession.
+
+```{r q8-employment}
+employment_ts <- us_employment |> filter(Title == "Total Private")
+
+# autoplot()
+autoplot(employment_ts, Employed) +
+  ggtitle("Total Private Employment Over Time") +
+  ylab("Employment (thousands)") + xlab("Year")
+
+# gg_season()
+gg_season(employment_ts, Employed) + ggtitle("Seasonality of Employment")
+
+# gg_subseries()
+gg_subseries(employment_ts, Employed) + ggtitle("Employment Subseries Plot")
+
+# gg_lag()
+gg_lag(employment_ts, Employed, lags = 1:12) + ggtitle("Lag Plot for Employment")
+
+# ACF()
+employment_ts |> ACF(Employed) |> autoplot() + ggtitle("ACF of Employment")
+```
+
+### Bricks
+
+The below graphs help answer the prompt questions.
+
+Can you spot any seasonality, cyclicity and trend? -\> Brick production shows strong seasonality, with the lowest quarter of each year expected as Q1. The trend increases until around 1980 and trends downward after, with fluctuations throughout.
+
+What can you say about the seasonal patterns? -\> There are decreased brick productions in Q1s, increases to Q2, and variable changes from Q2 to Q3 and Q3 to Q4.
+
+Can you identify any unusual years? -\> There are unusual dips in bricks around 1975 and 1983-1984. 
+
+```{r q8-bricks}
+# autoplot()
+autoplot(aus_production, Bricks) +
+  ggtitle("Brick Production Over Time") +
+  ylab("Millions of Bricks") + xlab("Year")
+
+# gg_season()
+gg_season(aus_production, Bricks) + ggtitle("Seasonality of Brick Production")
+
+# gg_subseries()
+gg_subseries(aus_production, Bricks) + ggtitle("Brick Production Subseries Plot")
+
+# gg_lag()
+gg_lag(aus_production, Bricks, lags = 1:12) + ggtitle("Lag Plot for Bricks")
+
+# ACF()
+aus_production |> ACF(Bricks) |> autoplot() + ggtitle("ACF of Bricks")
+```
+
+### Hare
+
+The below graphs help answer the prompt questions.
+
+Can you spot any seasonality, cyclicity and trend? -\> The seasonality graph could not be created as the data does not exist to that drill down. The the data shows strong cyclic behavior around every 10-11 years, as seen in the ACF graphic. The trend seems to be pretty even with no clear increases or decreases over time. 
+
+What can you say about the seasonal patterns? -\> Nothing can be said about seasonality! This is because the data is annual rather than monthly or quarterly, meaning seasonality is not relevant in this context.
+
+Can you identify any unusual years? -\> 1964 and 1983 have larger increases to the population than other years. 
+
+```{r q8-hare}
+# autoplot()
+autoplot(pelt, Hare) +
+  ggtitle("Hare Population Over Time") +
+  ylab("Number of Pelts") + xlab("Year")
+
+# gg_season()
+# the following code does not work as there is not one observation per seasonal period recognized: gg_season(pelt, Hare) + ggtitle("Seasonality of Hare Population")
+
+# gg_subseries()
+gg_subseries(pelt, Hare) + ggtitle("Hare Population Subseries Plot")
+
+# gg_lag()
+gg_lag(pelt, Hare, lags = 1:12) + ggtitle("Lag Plot for Hare Population")
+
+# ACF()
+pelt |> ACF(Hare) |> autoplot() + ggtitle("ACF of Hare Population")
+```
+
+### HO2 Cost
+
+The below graphs help answer the prompt questions.
+
+Can you spot any seasonality, cyclicity and trend? -\> Seasonality, cyclicity and trend all vary across the different series that have data here. For the safety net serieses, there are big drops in February and slow increases starting in May, yearly. Concessional co-payments have seasonal changes of increases in spring and decreases for other months. No clear seasonality trends for general co-payments. All have cycles that last around 12 years in total. Trends are positive for concessional co-payments. General payments look relatively steady, with slight decreased trend for general safety net. 
+
+What can you say about the seasonal patterns? -\> As stated above, the safety net serieses show big drops in February and slow increases starting in May, yearly. Concessional co-payments have seasonal changes of increases in spring and decreases for other months. No clear seasonality trends for general co-payments. 
+
+Can you identify any unusual years? -\> Pre 1995 data shows higher values than would be expected by post 1995 trends.
+
+```{r q8-ho2}
+# H02 data filters differently
+PBS_H02 <- PBS |> filter(ATC2 == "H02")
+glimpse(PBS_H02)
+
+# autoplot()
+autoplot(PBS_H02, Cost) +
+  ggtitle("H02 Prescription Costs Over Time") +
+  ylab("Cost ($AUD)") +
+  xlab("Year")
+
+# gg_season()
+gg_season(PBS_H02, Cost) + ggtitle("Seasonality of H02 Costs")
+
+# gg_subseries()
+gg_subseries(PBS_H02, Cost) + ggtitle("H02 Cost Subseries Plot")
+
+# gg_lag()
+PBS_H02_summarized <- PBS_H02 |> 
+  index_by(Month) |>  # Group by time index
+  summarise(Cost = sum(Cost, na.rm = TRUE))
+gg_lag(PBS_H02_summarized, Cost, lags = 1:12) + 
+  ggtitle("Lag Plot for H02 Costs (Summed Across Groups)")
+
+# ACF()
+PBS_H02 |> ACF(Cost) |> autoplot() + ggtitle("ACF of H02 Costs")
+```
+
+### Gasoline
+
+The below graphs help answer the prompt questions.
+
+Can you spot any seasonality, cyclicity and trend? -\> This data is quite volatile. Seasonality has increases in summer months and decreases in winter months. The cycles are not too clear; there do not seem to be any regular cycles in the data. The data trends up overall, but does have some decreases around and after 2009.
+
+What can you say about the seasonal patterns? -\> Seasonality roughly has increases in summer months and decreases in winter months
+
+Can you identify any unusual years? -\> The decreases around and after 2009 are likely due to the Great Recession.
+
+```{r q8-gasoline}
+# autoplot()
+autoplot(us_gasoline, Barrels) +
+  ggtitle("Gasoline Consumption Over Time") +
+  ylab("Millions of Barrels") + xlab("Year")
+
+# gg_season()
+gg_season(us_gasoline, Barrels) + ggtitle("Seasonality of Gasoline Consumption")
+
+# gg_subseries()
+gg_subseries(us_gasoline, Barrels) + ggtitle("Gasoline Consumption Subseries Plot")
+
+# gg_lag()
+gg_lag(us_gasoline, Barrels, lags = 1:12) + ggtitle("Lag Plot for Gasoline Consumption")
+
+# ACF()
+us_gasoline |> ACF(Barrels) |> autoplot() + ggtitle("ACF of Gasoline Consumption")
+```
