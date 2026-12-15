@@ -16,6 +16,7 @@ These projects were all created in R Studio. Projects reference public dataset U
   - **Focus Areas**: Natural Language Processing (NLP), Machine Learning, Text Classification, Feature Engineering, Sentiment Analysis, Emotion Detection, Predictive Modeling, Model Evaluation.
 
 **bank-marketing-eda**
+
     - Field: Recommendation
     - Project type: Exploratory Data Analysis
     - Language: R
